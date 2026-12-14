@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конвертер валют</title>
+<meta name="description" content="Конвертер валют и криптовалют с живым сравнением курсов из нескольких источников: ЦБ РФ, Binance, Bybit, Rapira, CoinGecko, P2P. Графики в реальном времени и история за 90 дней.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--line:#1d4470;--ink:#ffffff;--mut:#a9c3de;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#0aac23;--bad:#eb6263}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:36px 0 8px}
+h1{font-weight:300;font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 6px}
+h2{font-weight:600;font-size:24px;line-height:1.15;margin:0 0 4px}
+p.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.hero{background:var(--bg2);border-block:1px solid var(--line);padding:26px 0 30px;margin-top:14px}
+.conv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:end}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:48px;padding:8px 12px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button{cursor:pointer;width:auto;background:transparent}
+button:hover{border-color:var(--sky)}
+#swap{width:48px;padding:0;font-size:20px}
+.result{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline}
+#big{font-size:clamp(36px,7vw,64px);font-weight:300;line-height:1.05;color:var(--sky);overflow-wrap:anywhere}
+#bigNote{color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px;color:var(--mut);font-size:14px}
+.row select{width:auto;min-height:44px}
+section{padding:34px 0;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;font-size:13px;color:var(--mut);text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:end;white-space:nowrap}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:8px;vertical-align:-1px}
+.kind{display:block;font-size:13px;color:var(--mut)}
+.dev{position:relative;height:10px;background:var(--line);border-radius:5px;min-width:110px}
+.dev i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--sky)}
+.dev i.neg{background:var(--pink)}
+.dev b{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--mut)}
+.st{font-size:13px}
+.st.ok{color:#7fe08f}.st.err{color:#ffa3b9}.st.wait{color:var(--mut)}
+.best{color:var(--pink);font-weight:600}
+.chart{position:relative;margin-top:12px}
+svg{display:block;width:100%;height:320px}
+.tip{position:absolute;pointer-events:none;background:#06182b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;display:none;white-space:nowrap;z-index:2}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:44px;padding:6px 14px}
+.seg button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky)}
+.empty{color:var(--mut);padding:40px 0;text-align:center}
+.na{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:12px}
+.na div{border-inline-start:3px solid var(--pink);padding:4px 0 4px 14px}
+.na strong{display:block}
+.na span{color:var(--mut);font-size:15px}
+footer{padding:24px 0 40px;color:var(--mut);font-size:14px}
+a{color:var(--sky)}
+@media(max-width:760px){.conv{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.conv .amt{grid-column:1/-1}}
+@media(max-width:600px){svg{height:240px}.dev{max-width:200px}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="w">
+  <h1 id="title">Конвертер валют</h1>
+  <p class="sub">Живые курсы из нескольких источников: официальный курс ЦБ, биржи, P2P. Обновляются сами, пока страница открыта.</p>
+</header>
+
+<div class="hero">
+  <div class="w">
+    <form class="conv" id="conv">
+      <div class="amt"><label for="amount">Сумма</label><input id="amount" inputmode="decimal" value="1000" autocomplete="off"></div>
+      <div><label for="from">Из</label><select id="from"></select></div>
+      <button type="button" id="swap" aria-label="Поменять местами">⇄</button>
+      <div><label for="to">В</label><select id="to"></select></div>
+    </form>
+    <div class="result"><div id="big">…</div><div id="bigNote"></div></div>
+    <div class="row">
+      <label for="basis" style="margin:0">Считать по</label>
+      <select id="basis"><option value="median">медиане всех источников</option></select>
+      <span id="clock"></span>
+    </div>
+  </div>
+</div>
+
+<main class="w">
+  <section>
+    <h2 id="cmpTitle">Сравнение источников</h2>
+    <p class="sub">Полоса показывает отклонение от медианы. Розовым отмечен самый выгодный курс для обмена.</p>
+    <div class="scroll"><table class="stack" id="cmp">
+      <thead><tr><th>Источник</th><th>Курс</th><th>Вы получите</th><th>От медианы</th><th></th><th>Статус</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Курс в реальном времени</h2>
+    <p class="sub">Точка каждые 5 секунд, пока страница открыта. История этой пары хранится в браузере до 6 часов.</p>
+    <div class="chart" id="liveBox"><svg id="live" role="img" aria-label="График курса по источникам в реальном времени"></svg><div class="tip"></div></div>
+    <div class="leg" id="liveLeg"></div>
+  </section>
+
+  <section>
+    <h2>История курса</h2>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <span>Дневной средний курс (открытые данные fawazahmed0/currency-api)</span>
+      <div class="seg" id="rng"><button type="button" data-d="7">7 дней</button><button type="button" data-d="30" aria-pressed="true">30 дней</button><button type="button" data-d="90">90 дней</button></div>
+    </div>
+    <div class="chart" id="histBox"><svg id="hist" role="img" aria-label="График истории курса"></svg><div class="tip"></div></div>
+  </section>
+
+  <section>
+    <h2>Что не удалось подключить напрямую</h2>
+    <p class="sub">Страница работает целиком в браузере, без сервера. Браузер пускает только к тем API, которые это явно разрешают (CORS).</p>
+    <div class="na" id="na"></div>
+  </section>
+</main>
+
+<footer class="w">
+  Курсы носят справочный характер. Источники: ЦБ РФ через cbr-xml-daily.ru, ExchangeRate-API (open.er-api.com), CoinGecko, Binance и Bybit (WebSocket), Rapira, Binance P2P и Bybit P2P, fawazahmed0/currency-api.
+</footer>
+
+<script>
+{
+const CUR=[
+ ['USD','Доллар США'],['EUR','Евро'],['RUB','Российский рубль'],['USDT','Tether USDT'],['BTC','Bitcoin'],['ETH','Ethereum'],
+ ['TRY','Турецкая лира'],['KZT','Казахстанский тенге'],['CNY','Китайский юань'],['UAH','Украинская гривна'],['GBP','Фунт стерлингов'],
+ ['AED','Дирхам ОАЭ'],['GEL','Грузинский лари'],['BYN','Белорусский рубль'],['UZS','Узбекский сум'],['AMD','Армянский драм'],['BRL','Бразильский реал'],['ARS','Аргентинский песо']];
+const FIAT=new Set(CUR.map(c=>c[0]).filter(c=>!['USDT','BTC','ETH'].includes(c)));
+const COLORS=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=v=>{if(v==null||!isFinite(v))return '—';const a=Math.abs(v);const d=a>=1000?2:a>=1?4:a>=0.01?6:8;return v.toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:a>=1000?2:0})};
+const tm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const netErr=e=>(e&&e.name==='TypeError')?'браузер заблокировал запрос (CORS) или сайт недоступен':(e&&e.message)||'ошибка';
+async function getJSON(url,opt){const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(url,{...opt,signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+
+// Каждый источник хранит usd: цена 1 единицы валюты в долларах (или в USDT для бирж)
+const S=[
+ {id:'cbr',name:'ЦБ РФ',kind:'официальный, раз в сутки',every:600000},
+ {id:'erapi',name:'ExchangeRate-API',kind:'среднерыночный (как XE), раз в сутки',every:600000},
+ {id:'gecko',name:'CoinGecko',kind:'агрегатор крипты, ~1 мин',every:60000},
+ {id:'binance',name:'Binance',kind:'биржа, вживую',ws:true},
+ {id:'bybit',name:'Bybit',kind:'биржа, вживую',ws:true},
+ {id:'rapira',name:'Rapira',kind:'биржа, ~15 с',every:15000},
+ {id:'bp2p',name:'Binance P2P',kind:'P2P, медиана 10 объявлений',every:30000,p2p:true},
+ {id:'yp2p',name:'Bybit P2P',kind:'P2P, медиана 10 объявлений',every:30000,p2p:true}
+];
+S.forEach((s,i)=>{s.color=COLORS[i];s.usd={};s.status='wait';s.msg='загрузка…';s.t=0});
+const byId=Object.fromEntries(S.map(s=>[s.id,s]));
+const ok=(s,usd)=>{Object.assign(s.usd,usd);s.status='ok';s.msg='';s.t=Date.now();schedule()};
+const fail=(s,e)=>{if(s.status!=='ok'||Date.now()-s.t>300000){s.status='err';s.msg=typeof e==='string'?e:netErr(e)}schedule()};
+
+const fetchers={
+ async cbr(s){const j=await getJSON('https://www.cbr-xml-daily.ru/daily_json.js');const rub={RUB:1};for(const k in j.Valute){const v=j.Valute[k];rub[k]=v.Value/v.Nominal}const u={};for(const k in rub)u[k]=rub[k]/rub.USD;ok(s,u)},
+ async erapi(s){const j=await getJSON('https://open.er-api.com/v6/latest/USD');if(j.result!=='success')throw new Error('ответ API: '+j.result);const u={};for(const k in j.rates)u[k]=1/j.rates[k];ok(s,u)},
+ async gecko(s){const vs='usd,eur,rub,try,cny,uah,gbp,aed,brl,ars';const j=await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=tether,bitcoin,ethereum&vs_currencies='+vs);const t=j.tether;if(!t||!t.usd)throw new Error('пустой ответ');const u={USD:1,USDT:t.usd,BTC:j.bitcoin.usd,ETH:j.ethereum.usd};for(const c of vs.split(','))if(t[c])u[c.toUpperCase()]=t.usd/t[c];ok(s,u)},
+ async rapira(s){const j=await getJSON('https://api.rapira.net/open/market/rates');const arr=Array.isArray(j)?j:(j.data||[]);const u={USDT:1};const later=[];for(const it of arr){const sym=String(it.symbol||'');const p=+(it.close??it.lastPrice??it.price);if(!sym.includes('/')||!(p>0))continue;const [b,q]=sym.toUpperCase().split('/');if(b==='USDT')u[q]=1/p;else later.push([b,q,p])}for(const [b,q,p] of later)if(u[q]!=null&&u[b]==null)u[b]=p*u[q];if(Object.keys(u).length<2)throw new Error('нет данных в ответе');if(u.USDC&&!u.USD)u.USD=u.USDC;ok(s,u)},
+ async bp2p(s){const f=p2pFiat();if(!f){s.status='wait';s.msg='выберите пару USDT ↔ фиат';schedule();return}
+   const j=await getJSON('https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({asset:'USDT',fiat:f,tradeType:'BUY',page:1,rows:10,payTypes:[],publisherType:null})});
+   const ps=(j.data||[]).map(a=>+a.adv.price).filter(x=>x>0);if(!ps.length)throw new Error('нет объявлений для '+f);ok(s,{USDT:1,[f]:1/med(ps)})},
+ async yp2p(s){const f=p2pFiat();if(!f){s.status='wait';s.msg='выберите пару USDT ↔ фиат';schedule();return}
+   const j=await getJSON('https://api2.bybit.com/fiat/otc/item/online',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tokenId:'USDT',currencyId:f,side:'1',size:'10',page:'1',payment:[],amount:''})});
+   const ps=((j.result&&j.result.items)||[]).map(a=>+a.price).filter(x=>x>0);if(!ps.length)throw new Error('нет объявлений для '+f);ok(s,{USDT:1,[f]:1/med(ps)})}
+};
+const med=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+const p2pFiat=()=>{const f=st.from,t=st.to;if(f==='USDT'&&FIAT.has(t)&&t!=='USD')return t;if(t==='USDT'&&FIAT.has(f)&&f!=='USD')return f;return FIAT.has(t)&&t!=='USD'?t:(FIAT.has(f)&&f!=='USD'?f:'RUB')};
+function poll(s){const go=()=>fetchers[s.id](s).catch(e=>fail(s,e));go();setInterval(go,s.every)}
+
+// Биржи по WebSocket (CORS к WebSocket не применяется)
+const BN=['BTCUSDT','ETHUSDT','EURUSDT','USDCUSDT','USDTTRY','USDTBRL','USDTARS','USDTUAH','GBPUSDT','USDTRUB','USDTKZT','USDTPLN'];
+function applyPair(s,sym,p){p=+p;if(!(p>0))return;const u={};if(sym==='USDCUSDT'){ok(s,{USDT:1/p,USD:1});return}if(sym.startsWith('USDT'))u[sym.slice(4)]=(s.usd.USDT??1)/p;else if(sym.endsWith('USDT'))u[sym.slice(0,-4)]=p*(s.usd.USDT??1);if(s.usd.USD==null)u.USD=1;if(s.usd.USDT==null)u.USDT=1;ok(s,u)}
+function wsBinance(){const s=byId.binance;let ws;try{ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+BN.map(x=>x.toLowerCase()+'@miniTicker').join('/'))}catch(e){fail(s,'WebSocket недоступен');return}
+ const t=setTimeout(()=>{if(s.status!=='ok')fail(s,'нет данных по WebSocket')},15000);
+ ws.onmessage=e=>{try{const d=JSON.parse(e.data).data;if(d&&d.s)applyPair(s,d.s,d.c)}catch(_){}};
+ ws.onclose=()=>{clearTimeout(t);if(s.status!=='ok')fail(s,'соединение закрыто');setTimeout(wsBinance,5000)};ws.onerror=()=>{}}
+const BY=['BTCUSDT','ETHUSDT','EURUSDT','USDCUSDT','USDTBRL','USDTTRY','USDTEUR','USDTRUB','USDTKZT','USDTUAH'];
+function wsBybit(){const s=byId.bybit;let ws,ping;try{ws=new WebSocket('wss://stream.bybit.com/v5/public/spot')}catch(e){fail(s,'WebSocket недоступен');return}
+ const t=setTimeout(()=>{if(s.status!=='ok')fail(s,'нет данных по WebSocket')},15000);
+ ws.onopen=()=>{BY.forEach(x=>ws.send(JSON.stringify({op:'subscribe',args:['tickers.'+x]})));ping=setInterval(()=>ws.send('{"op":"ping"}'),20000)};
+ ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.topic&&m.data){const sym=m.topic.split('.')[1];if(sym==='USDTEUR')applyPair(s,'EURUSDT',1/+m.data.lastPrice);else applyPair(s,sym,m.data.lastPrice)}}catch(_){}};
+ ws.onclose=()=>{clearTimeout(t);clearInterval(ping);if(s.status!=='ok')fail(s,'соединение закрыто');setTimeout(wsBybit,5000)};ws.onerror=()=>{}}
+
+// Состояние
+const st=ls.get('fx-state',{from:'USDT',to:'RUB',amount:'1000',basis:'median',days:30});
+const rate=(s,a,b)=>{const x=s.usd[a],y=s.usd[b];return x>0&&y>0?x/y:null};
+const rates=()=>S.map(s=>({s,r:s.status==='ok'?rate(s,st.from,st.to):null}));
+const pairKey=()=>st.from+'_'+st.to;
+
+const opts=CUR.map(([c,n])=>`<option value="${c}">${c} · ${n}</option>`).join('');
+$('#from').innerHTML=opts;$('#to').innerHTML=opts;
+$('#basis').innerHTML='<option value="median">медиане всех источников</option>'+S.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+$('#from').value=st.from;$('#to').value=st.to;$('#amount').value=st.amount;$('#basis').value=st.basis;
+const amount=()=>{const v=parseFloat(String($('#amount').value).replace(/\s/g,'').replace(',','.'));return isFinite(v)?v:0};
+const save=()=>ls.set('fx-state',st);
+function pairChanged(){save();history=ls.get('fx-live-'+pairKey(),{});S.filter(s=>s.p2p).forEach(s=>{s.usd={};s.status='wait';s.msg='загрузка…';fetchers[s.id](s).catch(e=>fail(s,e))});renderAll();loadHist()}
+$('#from').onchange=e=>{st.from=e.target.value;pairChanged()};
+$('#to').onchange=e=>{st.to=e.target.value;pairChanged()};
+$('#swap').onclick=()=>{[st.from,st.to]=[st.to,st.from];$('#from').value=st.from;$('#to').value=st.to;pairChanged()};
+$('#amount').oninput=e=>{st.amount=e.target.value;save();renderTop();renderCmp()};
+$('#basis').onchange=e=>{st.basis=e.target.value;save();renderTop()};
+$('#conv').onsubmit=e=>e.preventDefault();
+
+let pending=false;function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;renderTop();renderCmp()})}}
+function current(){const rs=rates().filter(x=>x.r!=null);if(!rs.length)return{r:null};const m=med(rs.map(x=>x.r));if(st.basis==='median')return{r:m,label:'медиана '+rs.length+' источн.'};const one=rs.find(x=>x.s.id===st.basis);return one?{r:one.r,label:one.s.name}:{r:m,label:'медиана (у '+byId[st.basis].name+' нет этой пары)'}}
+function renderTop(){const {r,label}=current();const a=amount();
+ $('#big').textContent=r==null?'Нет курса для этой пары':nf(a*r)+' '+st.to;
+ $('#bigNote').textContent=r==null?'':`1 ${st.from} = ${nf(r)} ${st.to} · ${label}`;
+ $('#title').textContent=r==null?'Конвертер валют':`1 ${st.from} = ${nf(r)} ${st.to}`;
+ $('#cmpTitle').textContent=`Сравнение источников: ${st.from} → ${st.to}`}
+function renderCmp(){const rs=rates();const vals=rs.filter(x=>x.r!=null).map(x=>x.r);const m=vals.length?med(vals):null;const best=vals.length?Math.max(...vals):null;const a=amount();
+ const devs=rs.map(x=>x.r!=null&&m?(x.r/m-1)*100:null);const span=Math.max(0.5,...devs.filter(d=>d!=null).map(Math.abs));
+ $('#cmp tbody').innerHTML=rs.map(({s,r},i)=>{const d=devs[i];const w=d==null?0:Math.abs(d)/span*50;
+  const bar=d==null?'':`<div class="dev"><b></b><i class="${d<0?'neg':''}" style="${d<0?'right:50%':'left:50%'};width:${w}%"></i></div>`;
+  const stt=s.status==='ok'?(r==null?'<span class="st wait">нет этой пары</span>':`<span class="st ok">✓ ${tm(s.t)}</span>`):s.status==='err'?`<span class="st err">✕ ${esc(s.msg)}</span>`:`<span class="st wait">${esc(s.msg)}</span>`;
+  return `<tr><td data-l="Источник"><span class="sw" style="background:${s.color}"></span>${esc(s.name)}<span class="kind">${esc(s.kind)}</span></td><td data-l="Курс" class="n ${r!=null&&r===best&&vals.length>1?'best':''}">${nf(r)}</td><td data-l="Вы получите" class="n">${r==null?'—':nf(a*r)}</td><td data-l="От медианы" class="n">${d==null?'—':(d>0?'+':'')+d.toFixed(2)+'%'}</td><td data-l="">${bar}</td><td data-l="Статус">${stt}</td></tr>`}).join('')}
+
+// Живой график
+let history=ls.get('fx-live-'+pairKey(),{});
+setInterval(()=>{const now=Date.now();for(const {s,r} of rates()){if(r==null)continue;const a=history[s.id]||(history[s.id]=[]);a.push([now,r]);const cut=now-6*3600e3;while(a.length&&a[0][0]<cut)a.shift()}ls.set('fx-live-'+pairKey(),history);drawLive();$('#clock').textContent='Обновлено '+tm(now)},5000);
+
+function chart(svg,series,fmtX){const box=svg.parentNode,tip=box.querySelector('.tip');const W=svg.clientWidth||600,H=svg.clientHeight||320,L=8,R=86,T=14,B=28;
+ const pts=series.flatMap(x=>x.d);if(pts.length<2){svg.innerHTML='';svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#a9c3de" font-size="15">Ждём первые данные…</text>`;return}
+ let x0=Math.min(...pts.map(p=>p[0])),x1=Math.max(...pts.map(p=>p[0])),y0=Math.min(...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));if(x1===x0)x1=x0+1;const pad=(y1-y0)*0.08||Math.abs(y0)*0.001||1;y0-=pad;y1+=pad;
+ const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+ let g='';for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4,y=Y(v);g+=`<line x1="${L}" x2="${W-R+6}" y1="${y}" y2="${y}" stroke="#1d4470"/><text x="${W-R+10}" y="${y+4}" fill="#a9c3de" font-size="12">${esc(nf(v))}</text>`}
+ for(let i=0;i<=3;i++){const t=x0+(x1-x0)*i/3;g+=`<text x="${X(t)}" y="${H-8}" fill="#a9c3de" font-size="12" text-anchor="${i===0?'start':i===3?'end':'middle'}">${esc(fmtX(t))}</text>`}
+ for(const s of series){if(!s.d.length)continue;const d=s.d.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;const l=s.d[s.d.length-1];g+=`<circle cx="${X(l[0])}" cy="${Y(l[1])}" r="4" fill="${s.color}" stroke="#0a2540" stroke-width="2"/>`}
+ g+=`<line class="cx" y1="${T}" y2="${H-B}" stroke="#8fd3ff" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" class="hit"/>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+ const cx=svg.querySelector('.cx');const hit=svg.querySelector('.hit');
+ const move=e=>{const r=svg.getBoundingClientRect();const px=(e.clientX-r.left)*(W/r.width);const t=x0+(px-L)/(W-L-R)*(x1-x0);
+  const rows=series.map(s=>{if(!s.d.length)return null;let b=s.d[0];for(const p of s.d)if(Math.abs(p[0]-t)<Math.abs(b[0]-t))b=p;return [s,b]}).filter(Boolean);if(!rows.length)return;
+  const tx=X(rows[0][1][0]);cx.setAttribute('x1',tx);cx.setAttribute('x2',tx);cx.setAttribute('visibility','visible');
+  tip.innerHTML=`<div style="color:#a9c3de">${esc(fmtX(rows[0][1][0],true))}</div>`+rows.map(([s,p])=>`<div><span class="sw" style="background:${s.color}"></span>${esc(s.name)}: <b>${esc(nf(p[1]))}</b></div>`).join('');
+  tip.style.display='block';const bx=box.getBoundingClientRect();let left=e.clientX-bx.left+14;if(left+tip.offsetWidth>bx.width)left=e.clientX-bx.left-tip.offsetWidth-14;tip.style.left=Math.max(0,left)+'px';tip.style.top='10px'};
+ hit.addEventListener('pointermove',move);hit.addEventListener('pointerleave',()=>{tip.style.display='none';cx.setAttribute('visibility','hidden')})}
+
+function drawLive(){const ser=S.map(s=>({name:s.name,color:s.color,d:history[s.id]||[]})).filter(x=>x.d.length);chart($('#live'),ser,(t,full)=>full?new Date(t).toLocaleString('ru-RU'):new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+ $('#liveLeg').innerHTML=ser.map(s=>`<span><span class="sw" style="background:${s.color}"></span>${esc(s.name)}</span>`).join('')}
+
+// История (дневные снимки)
+const hcache={};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+async function day(date){if(hcache[date])return hcache[date];const p=getJSON(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.json`).catch(()=>getJSON(`https://${date}.currency-api.pages.dev/v1/currencies/usd.json`)).then(j=>j.usd).catch(()=>null);hcache[date]=p;return p}
+let histReq=0;
+async function loadHist(){const id=++histReq;const svg=$('#hist');const n=st.days,step=n>30?3:1;const dates=[];const d=new Date();d.setDate(d.getDate()-1);for(let i=0;i<n;i+=step){dates.push(ymd(d));d.setDate(d.getDate()-step)}dates.reverse();
+ svg.setAttribute('viewBox','0 0 600 320');svg.innerHTML='<text x="300" y="160" text-anchor="middle" fill="#a9c3de" font-size="15">Загрузка истории… 0 из '+dates.length+'</text>';
+ let done=0;const out=[];const f=st.from.toLowerCase(),t=st.to.toLowerCase();
+ await Promise.all(dates.map(async ds=>{const u=await day(ds);done++;if(id===histReq&&svg.querySelector('text'))svg.querySelector('text').textContent=`Загрузка истории… ${done} из ${dates.length}`;if(u&&u[f]>0&&u[t]>0)out.push([new Date(ds+'T12:00:00').getTime(),u[t]/u[f]])}));
+ if(id!==histReq)return;out.sort((a,b)=>a[0]-b[0]);
+ if(out.length<2){svg.innerHTML='<text x="300" y="160" text-anchor="middle" fill="#a9c3de" font-size="15">Нет истории для этой пары</text>';return}
+ histData=out;drawHist()}
+let histData=[];
+function drawHist(){if(histData.length<2)return;chart($('#hist'),[{name:'Курс '+st.from+' → '+st.to,color:'#8fd3ff',d:histData}],(t)=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}))}
+$('#rng').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.days=+b.dataset.d;save();[...$('#rng').children].forEach(x=>x.setAttribute('aria-pressed',x===b));loadHist()};
+[...$('#rng').children].forEach(x=>x.setAttribute('aria-pressed',+x.dataset.d===st.days));
+
+const NA=[
+ ['XE','Открытого API нет. Есть только платный XE Currency Data API с ключом, а ключ в публичной странице увидит любой. Вместо XE показан ExchangeRate-API: тот же среднерыночный курс.'],
+ ['Binance P2P и Bybit P2P','Работают только через POST-запросы без разрешения CORS, поэтому браузер их обычно блокирует. Страница всё равно пробует их и честно показывает статус в таблице.'],
+ ['Rapira','Открытое API есть, но разрешает ли оно запросы из браузера, видно только по статусу в таблице.']
+];
+$('#na').innerHTML=NA.map(([a,b])=>`<div><strong>${esc(a)}</strong><span>${esc(b)}</span></div>`).join('');
+
+const ro=new ResizeObserver(()=>{drawLive();drawHist()});ro.observe($('#live'));ro.observe($('#hist'));
+S.forEach(s=>{if(s.ws)return;poll(s)});wsBinance();wsBybit();
+renderAll();loadHist();
+function renderAll(){renderTop();renderCmp();drawLive()}
+}
+</script>
+</body>
+</html>
