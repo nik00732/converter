@@ -135,6 +135,7 @@ const COLORS=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=v=>{if(v==null||!isFinite(v))return '—';const a=Math.abs(v);const d=a>=1000?2:a>=1?4:a>=0.01?6:8;return v.toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:a>=1000?2:0})};
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'только что':m+' мин назад'};
 const tm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const netErr=e=>(e&&e.name==='TypeError')?'браузер заблокировал запрос (CORS) или сайт недоступен':(e&&e.message)||'ошибка';
@@ -147,9 +148,9 @@ const S=[
  {id:'gecko',name:'CoinGecko',kind:'агрегатор крипты, ~1 мин',every:60000},
  {id:'binance',name:'Binance',kind:'биржа, вживую',ws:true},
  {id:'bybit',name:'Bybit',kind:'биржа, вживую',ws:true},
- {id:'rapira',name:'Rapira',kind:'биржа, ~15 с',every:15000},
- {id:'bp2p',name:'Binance P2P',kind:'P2P, медиана 10 объявлений',every:30000,p2p:true},
- {id:'yp2p',name:'Bybit P2P',kind:'P2P, медиана 10 объявлений',every:30000,p2p:true}
+ {id:'rapira',name:'Rapira',kind:'биржа, через GitHub раз в ~10 мин',srv:true},
+ {id:'bp2p',name:'Binance P2P',kind:'P2P, медиана 10 объявлений, раз в ~10 мин',srv:true},
+ {id:'yp2p',name:'Bybit P2P',kind:'P2P, медиана 10 объявлений, раз в ~10 мин',srv:true}
 ];
 S.forEach((s,i)=>{s.color=COLORS[i];s.usd={};s.status='wait';s.msg='загрузка…';s.t=0});
 const byId=Object.fromEntries(S.map(s=>[s.id,s]));
@@ -159,18 +160,20 @@ const fail=(s,e)=>{if(s.status!=='ok'||Date.now()-s.t>300000){s.status='err';s.m
 const fetchers={
  async cbr(s){const j=await getJSON('https://www.cbr-xml-daily.ru/daily_json.js');const rub={RUB:1};for(const k in j.Valute){const v=j.Valute[k];rub[k]=v.Value/v.Nominal}const u={};for(const k in rub)u[k]=rub[k]/rub.USD;u.USDT=1;ok(s,u)},
  async erapi(s){const j=await getJSON('https://open.er-api.com/v6/latest/USD');if(j.result!=='success')throw new Error('ответ API: '+j.result);const u={};for(const k in j.rates)u[k]=1/j.rates[k];u.USDT=1;ok(s,u)},
- async gecko(s){const vs='usd,eur,rub,try,cny,uah,gbp,aed,brl,ars';const j=await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=tether,bitcoin,ethereum&vs_currencies='+vs);const t=j.tether;if(!t||!t.usd)throw new Error('пустой ответ');const u={USD:1,USDT:t.usd,BTC:j.bitcoin.usd,ETH:j.ethereum.usd};for(const c of vs.split(','))if(t[c])u[c.toUpperCase()]=t.usd/t[c];ok(s,u)},
- async rapira(s){const j=await getJSON('https://api.rapira.net/open/market/rates');const arr=Array.isArray(j)?j:(j.data||[]);const u={USDT:1};const later=[];for(const it of arr){const sym=String(it.symbol||'');const p=+(it.close??it.lastPrice??it.price);if(!sym.includes('/')||!(p>0))continue;const [b,q]=sym.toUpperCase().split('/');if(b==='USDT')u[q]=1/p;else later.push([b,q,p])}for(const [b,q,p] of later)if(u[q]!=null&&u[b]==null)u[b]=p*u[q];if(Object.keys(u).length<2)throw new Error('нет данных в ответе');if(u.USDC&&!u.USD)u.USD=u.USDC;ok(s,u)},
- async bp2p(s){const f=p2pFiat();if(!f){s.status='wait';s.msg='выберите пару USDT ↔ фиат';schedule();return}
-   const j=await getJSON('https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({asset:'USDT',fiat:f,tradeType:'BUY',page:1,rows:10,payTypes:[],publisherType:null})});
-   const ps=(j.data||[]).map(a=>+a.adv.price).filter(x=>x>0);if(!ps.length)throw new Error('нет объявлений для '+f);ok(s,{USDT:1,[f]:1/med(ps)})},
- async yp2p(s){const f=p2pFiat();if(!f){s.status='wait';s.msg='выберите пару USDT ↔ фиат';schedule();return}
-   const j=await getJSON('https://api2.bybit.com/fiat/otc/item/online',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tokenId:'USDT',currencyId:f,side:'1',size:'10',page:'1',payment:[],amount:''})});
-   const ps=((j.result&&j.result.items)||[]).map(a=>+a.price).filter(x=>x>0);if(!ps.length)throw new Error('нет объявлений для '+f);ok(s,{USDT:1,[f]:1/med(ps)})}
+ async gecko(s){const vs='usd,eur,rub,try,cny,uah,gbp,aed,brl,ars';const j=await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=tether,bitcoin,ethereum&vs_currencies='+vs);const t=j.tether;if(!t||!t.usd)throw new Error('пустой ответ');const u={USD:1,USDT:t.usd,BTC:j.bitcoin.usd,ETH:j.ethereum.usd};for(const c of vs.split(','))if(t[c])u[c.toUpperCase()]=t.usd/t[c];ok(s,u)}
 };
 const med=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
-const p2pFiat=()=>{const f=st.from,t=st.to;if(f==='USDT'&&FIAT.has(t)&&t!=='USD')return t;if(t==='USDT'&&FIAT.has(f)&&f!=='USD')return f;return FIAT.has(t)&&t!=='USD'?t:(FIAT.has(f)&&f!=='USD'?f:'RUB')};
 function poll(s){const go=()=>fetchers[s.id](s).catch(e=>fail(s,e));go();setInterval(go,s.every)}
+
+// Rapira и P2P: браузер их блокирует (CORS), поэтому их раз в ~10 минут забирает GitHub Actions в data/rates.json
+async function loadSrv(){let j;try{j=await getJSON('data/rates.json?t='+Date.now(),{cache:'no-store'})}catch(e){for(const id of ['rapira','bp2p','yp2p'])fail(byId[id],'нет данных сборщика ('+((e&&e.message)||'ошибка')+')');return}
+ for(const id of ['rapira','bp2p','yp2p']){const s=byId[id],d=(j.sources||{})[id];if(!d){fail(s,'нет данных');continue}
+  const t=Date.parse(d.t||j.updated)||0;
+  if(id==='rapira'&&d.pairs){const u={USDT:1};const later=[];for(const sym in d.pairs){const p=+d.pairs[sym];const [b,q]=sym.split('/');if(!(p>0))continue;if(b==='USDT')u[q]=1/p;else later.push([b,q,p])}for(const [b,q,p] of later)if(u[q]!=null&&u[b]==null)u[b]=p*u[q];if(u.USDC&&!u.USD)u.USD=u.USDC;s.usd=u}
+  if(d.fiat)s.fiat=d.fiat;
+  if(!d.t){s.status='err';s.msg=d.error||'ошибка сборщика'}
+  else{s.status='ok';s.t=t;s.msg='';s.stale=Date.now()-t>40*60e3;s.srvErr=d.ok?'':(d.error||'')}}
+ schedule()}
 
 // Биржи по WebSocket (CORS к WebSocket не применяется)
 const BN=['BTCUSDT','ETHUSDT','EURUSDT','USDCUSDT','USDTTRY','USDTBRL','USDTARS','USDTUAH','GBPUSDT','USDTRUB','USDTKZT','USDTPLN'];
@@ -188,7 +191,7 @@ function wsBybit(){const s=byId.bybit;let ws,ping;try{ws=new WebSocket('wss://st
 
 // Состояние
 const st=ls.get('fx-state',{from:'USDT',to:'RUB',amount:'1000',basis:'median',days:30});
-const rate=(s,a,b)=>{const x=s.usd[a],y=s.usd[b];return x>0&&y>0?x/y:null};
+const rate=(s,a,b)=>{if(s.fiat){const f=s.fiat;if(a===b)return 1;if(a==='USDT')return f[b]&&f[b].sell||null;if(b==='USDT')return f[a]&&f[a].buy?1/f[a].buy:null;return f[a]&&f[b]&&f[a].buy&&f[b].sell?f[b].sell/f[a].buy:null}const x=s.usd[a],y=s.usd[b];return x>0&&y>0?x/y:null};
 const rates=()=>S.map(s=>({s,r:s.status==='ok'?rate(s,st.from,st.to):null}));
 const pairKey=()=>st.from+'_'+st.to;
 
@@ -198,7 +201,7 @@ $('#basis').innerHTML='<option value="median">медиане всех источ
 $('#from').value=st.from;$('#to').value=st.to;$('#amount').value=st.amount;$('#basis').value=st.basis;
 const amount=()=>{const v=parseFloat(String($('#amount').value).replace(/\s/g,'').replace(',','.'));return isFinite(v)?v:0};
 const save=()=>ls.set('fx-state',st);
-function pairChanged(){save();history=ls.get('fx-live-'+pairKey(),{});S.filter(s=>s.p2p).forEach(s=>{s.usd={};s.status='wait';s.msg='загрузка…';fetchers[s.id](s).catch(e=>fail(s,e))});renderAll();loadHist()}
+function pairChanged(){save();history=ls.get('fx-live-'+pairKey(),{});renderAll();loadHist()}
 $('#from').onchange=e=>{st.from=e.target.value;pairChanged()};
 $('#to').onchange=e=>{st.to=e.target.value;pairChanged()};
 $('#swap').onclick=()=>{[st.from,st.to]=[st.to,st.from];$('#from').value=st.from;$('#to').value=st.to;pairChanged()};
@@ -217,7 +220,7 @@ function renderCmp(){const rs=rates();const vals=rs.filter(x=>x.r!=null).map(x=>
  const devs=rs.map(x=>x.r!=null&&m?(x.r/m-1)*100:null);const span=Math.max(0.5,...devs.filter(d=>d!=null).map(Math.abs));
  $('#cmp tbody').innerHTML=rs.map(({s,r},i)=>{const d=devs[i];const w=d==null?0:Math.abs(d)/span*50;
   const bar=d==null?'':`<div class="dev"><b></b><i class="${d<0?'neg':''}" style="${d<0?'right:50%':'left:50%'};width:${w}%"></i></div>`;
-  const stt=s.status==='ok'?(r==null?'<span class="st wait">нет этой пары</span>':`<span class="st ok">✓ ${tm(s.t)}</span>`):s.status==='err'?`<span class="st err">✕ ${esc(s.msg)}</span>`:`<span class="st wait">${esc(s.msg)}</span>`;
+  const stt=s.status==='ok'?(r==null?'<span class="st wait">нет этой пары</span>':(s.srv?(s.stale?`<span class="st err">✕ данные устарели: ${esc(ago(s.t))}</span>`:`<span class="st ok">✓ ${esc(ago(s.t))}</span>`):`<span class="st ok">✓ ${tm(s.t)}</span>`)):s.status==='err'?`<span class="st err">✕ ${esc(s.msg)}</span>`:`<span class="st wait">${esc(s.msg)}</span>`;
   return `<tr><td data-l="Источник"><span class="sw" style="background:${s.color}"></span>${esc(s.name)}<span class="kind">${esc(s.kind)}</span></td><td data-l="Курс" class="n ${r!=null&&r===best&&vals.length>1?'best':''}">${nf(r)}</td><td data-l="Вы получите" class="n">${r==null?'—':nf(a*r)}</td><td data-l="От медианы" class="n">${d==null?'—':(d>0?'+':'')+d.toFixed(2)+'%'}</td><td data-l="">${bar}</td><td data-l="Статус">${stt}</td></tr>`}).join('')}
 
 // Живой график
@@ -263,13 +266,13 @@ $('#rng').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.days=+b
 
 const NA=[
  ['XE','Открытого API нет. Есть только платный XE Currency Data API с ключом, а ключ в публичной странице увидит любой. Вместо XE показан ExchangeRate-API: тот же среднерыночный курс.'],
- ['Binance P2P и Bybit P2P','Работают только через POST-запросы без разрешения CORS, поэтому браузер их обычно блокирует. Страница всё равно пробует их и честно показывает статус в таблице.'],
- ['Rapira','Открытое API есть, но разрешает ли оно запросы из браузера, видно только по статусу в таблице.']
+ ['Rapira, Binance P2P и Bybit P2P','Браузер их блокирует (CORS), поэтому их раз в ~10 минут забирает бесплатный GitHub Actions и кладёт в репозиторий. Это не реальное время: возраст данных виден в колонке «Статус».'],
+ ['P2P в рублях','Ни Binance P2P, ни Bybit P2P не отдают объявления в рублях серверам GitHub (они в США). Для RUB смотрите Rapira и ЦБ. Тенге, гривна, лира, лари, драм, дирхам и евро есть.'],
 ];
 $('#na').innerHTML=NA.map(([a,b])=>`<div><strong>${esc(a)}</strong><span>${esc(b)}</span></div>`).join('');
 
 const ro=new ResizeObserver(()=>{drawLive();drawHist()});ro.observe($('#live'));ro.observe($('#hist'));
-S.forEach(s=>{if(s.ws)return;poll(s)});wsBinance();wsBybit();
+S.forEach(s=>{if(s.ws||s.srv)return;poll(s)});loadSrv();setInterval(loadSrv,60000);wsBinance();wsBybit();
 renderAll();loadHist();
 function renderAll(){renderTop();renderCmp();drawLive()}
 }
