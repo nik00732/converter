@@ -142,8 +142,8 @@ async function getJSON(url,opt){const ctl=new AbortController();const t=setTimeo
 
 // Каждый источник хранит usd: цена 1 единицы валюты в долларах (или в USDT для бирж)
 const S=[
- {id:'cbr',name:'ЦБ РФ',kind:'официальный, раз в сутки',every:600000},
- {id:'erapi',name:'ExchangeRate-API',kind:'среднерыночный (как XE), раз в сутки',every:600000},
+ {id:'cbr',name:'ЦБ РФ',kind:'официальный, раз в сутки; USDT = USD',every:600000},
+ {id:'erapi',name:'ExchangeRate-API',kind:'среднерыночный (как XE), раз в сутки; USDT = USD',every:600000},
  {id:'gecko',name:'CoinGecko',kind:'агрегатор крипты, ~1 мин',every:60000},
  {id:'binance',name:'Binance',kind:'биржа, вживую',ws:true},
  {id:'bybit',name:'Bybit',kind:'биржа, вживую',ws:true},
@@ -157,8 +157,8 @@ const ok=(s,usd)=>{Object.assign(s.usd,usd);s.status='ok';s.msg='';s.t=Date.now(
 const fail=(s,e)=>{if(s.status!=='ok'||Date.now()-s.t>300000){s.status='err';s.msg=typeof e==='string'?e:netErr(e)}schedule()};
 
 const fetchers={
- async cbr(s){const j=await getJSON('https://www.cbr-xml-daily.ru/daily_json.js');const rub={RUB:1};for(const k in j.Valute){const v=j.Valute[k];rub[k]=v.Value/v.Nominal}const u={};for(const k in rub)u[k]=rub[k]/rub.USD;ok(s,u)},
- async erapi(s){const j=await getJSON('https://open.er-api.com/v6/latest/USD');if(j.result!=='success')throw new Error('ответ API: '+j.result);const u={};for(const k in j.rates)u[k]=1/j.rates[k];ok(s,u)},
+ async cbr(s){const j=await getJSON('https://www.cbr-xml-daily.ru/daily_json.js');const rub={RUB:1};for(const k in j.Valute){const v=j.Valute[k];rub[k]=v.Value/v.Nominal}const u={};for(const k in rub)u[k]=rub[k]/rub.USD;u.USDT=1;ok(s,u)},
+ async erapi(s){const j=await getJSON('https://open.er-api.com/v6/latest/USD');if(j.result!=='success')throw new Error('ответ API: '+j.result);const u={};for(const k in j.rates)u[k]=1/j.rates[k];u.USDT=1;ok(s,u)},
  async gecko(s){const vs='usd,eur,rub,try,cny,uah,gbp,aed,brl,ars';const j=await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=tether,bitcoin,ethereum&vs_currencies='+vs);const t=j.tether;if(!t||!t.usd)throw new Error('пустой ответ');const u={USD:1,USDT:t.usd,BTC:j.bitcoin.usd,ETH:j.ethereum.usd};for(const c of vs.split(','))if(t[c])u[c.toUpperCase()]=t.usd/t[c];ok(s,u)},
  async rapira(s){const j=await getJSON('https://api.rapira.net/open/market/rates');const arr=Array.isArray(j)?j:(j.data||[]);const u={USDT:1};const later=[];for(const it of arr){const sym=String(it.symbol||'');const p=+(it.close??it.lastPrice??it.price);if(!sym.includes('/')||!(p>0))continue;const [b,q]=sym.toUpperCase().split('/');if(b==='USDT')u[q]=1/p;else later.push([b,q,p])}for(const [b,q,p] of later)if(u[q]!=null&&u[b]==null)u[b]=p*u[q];if(Object.keys(u).length<2)throw new Error('нет данных в ответе');if(u.USDC&&!u.USD)u.USD=u.USDC;ok(s,u)},
  async bp2p(s){const f=p2pFiat();if(!f){s.status='wait';s.msg='выберите пару USDT ↔ фиат';schedule();return}
