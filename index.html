@@ -206,7 +206,7 @@ $('#amount').oninput=e=>{st.amount=e.target.value;save();renderTop();renderCmp()
 $('#basis').onchange=e=>{st.basis=e.target.value;save();renderTop()};
 $('#conv').onsubmit=e=>e.preventDefault();
 
-let pending=false;function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;renderTop();renderCmp()})}}
+let pending=false;function schedule(){if(!pending){pending=true;setTimeout(()=>{pending=false;renderTop();renderCmp()},50)}}
 function current(){const rs=rates().filter(x=>x.r!=null);if(!rs.length)return{r:null};const m=med(rs.map(x=>x.r));if(st.basis==='median')return{r:m,label:'медиана '+rs.length+' источн.'};const one=rs.find(x=>x.s.id===st.basis);return one?{r:one.r,label:one.s.name}:{r:m,label:'медиана (у '+byId[st.basis].name+' нет этой пары)'}}
 function renderTop(){const {r,label}=current();const a=amount();
  $('#big').textContent=r==null?'Нет курса для этой пары':nf(a*r)+' '+st.to;
